@@ -26,3 +26,12 @@ lastfm.off
 /assets/fonts/*.otf
 /assets/fonts/*.ttf
 /assets/fonts/*.ttc
+
+# Android (android/)
+android/.gradle/
+android/**/build/
+android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
