@@ -1,0 +1,16 @@
+[package]
+name = "am-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Android JNI bridge: the desktop Rust core (auth, catalogue, playback) exposed to the Android app."
+
+[lib]
+name = "am_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+am-auth.workspace = true
+jni = "0.21"

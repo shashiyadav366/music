@@ -31,6 +31,8 @@ lastfm.off
 android/.gradle/
 android/**/build/
 android/local.properties
+android/rust/target/
+android/app/src/main/jniLibs/
 *.apk
 *.aab
 *.jks

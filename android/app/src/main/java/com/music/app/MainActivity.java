@@ -12,6 +12,20 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
+    // Phase 1 of the Android port: the desktop Rust core (libam_android.so,
+    // containing am-auth) is loaded and called through JNI.
+    private static String coreInfo = "Rust core not loaded";
+    static {
+        try {
+            System.loadLibrary("am_android");
+            coreInfo = nativeVersion();
+        } catch (UnsatisfiedLinkError | Exception e) {
+            coreInfo = "Rust core failed to load";
+        }
+    }
+
+    private static native String nativeVersion();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -30,15 +44,14 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Apple Music (Rust) — basic Android build");
+        subtitle.setText("Apple Music (Rust) — Android port");
         subtitle.setTextSize(16);
         subtitle.setTextColor(Color.parseColor("#BBBBBB"));
         subtitle.setGravity(Gravity.CENTER);
 
         TextView body = new TextView(this);
-        body.setText("This APK is a basic Android shell built by GitHub Actions "
-                + "with no signing keys. The full desktop player is the Rust "
-                + "workspace in the repository root.");
+        body.setText(coreInfo + "\n\nSign-in, catalogue and playback are being "
+                + "ported from the desktop app phase by phase.");
         body.setTextSize(14);
         body.setTextColor(Color.parseColor("#999999"));
         body.setGravity(Gravity.CENTER);
@@ -46,7 +59,7 @@ public class MainActivity extends Activity {
         Button button = new Button(this);
         button.setText("Play");
         button.setOnClickListener(v -> Toast.makeText(
-                this, "Basic build: player not included yet", Toast.LENGTH_SHORT).show());
+                this, "Playback arrives in a later port phase", Toast.LENGTH_SHORT).show());
 
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
