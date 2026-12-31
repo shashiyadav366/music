@@ -304,7 +304,8 @@ fn player_write(env: &mut JNIEnv, bytes: &[u8]) -> bool {
         Ok(a) => a,
         Err(_) => return false,
     };
-    if env.set_byte_array_region(&arr, 0, bytes).is_err() {
+    let signed: Vec<i8> = bytes.iter().map(|b| *b as i8).collect();
+    if env.set_byte_array_region(&arr, 0, &signed).is_err() {
         return false;
     }
     match env.call_method(
