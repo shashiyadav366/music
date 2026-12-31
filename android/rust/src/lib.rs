@@ -304,7 +304,7 @@ fn player_write(env: &mut JNIEnv, bytes: &[u8]) -> bool {
         Ok(a) => a,
         Err(_) => return false,
     };
-    if env.set_region(&arr, 0, bytes).is_err() {
+    if arr.set_region(env, 0, bytes).is_err() {
         return false;
     }
     match env.call_method(
@@ -533,7 +533,7 @@ pub extern "system" fn Java_com_music_app_MainActivity_nativeSearch(
 
 #[no_mangle]
 pub extern "system" fn Java_com_music_app_MainActivity_nativeSetPlayer(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _class: JClass,
     player: JObject,
 ) {
