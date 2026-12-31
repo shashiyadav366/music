@@ -213,7 +213,7 @@ public class MainActivity extends Activity {
                 .build();
         int minBuffer = AudioTrack.getMinBufferSize(sampleRate, channelMask, enc);
         AudioTrack track = new AudioTrack(attrs, format, Math.max(minBuffer * 2, 4096),
-                AudioTrack.MODE_STREAM, AudioFormat.AUDIO_SESSION_ID_GENERATE);
+                AudioTrack.MODE_STREAM, AudioTrack.AUDIO_SESSION_ID_GENERATE);
         audioTrack = track;
         track.play();
         runOnUiThread(() -> nowPlayingView.setText(
@@ -225,7 +225,8 @@ public class MainActivity extends Activity {
         if (track == null) {
             return length;
         }
-        return track.write(data, offset, length, AudioTrack.WRITE_BLOCK);
+        // The 3-arg write blocks until the data is consumed (WRITE_BLOCK semantics).
+        return track.write(data, offset, length);
     }
 
     public void onNativeStatus(String message) {
