@@ -15,11 +15,17 @@ them:
   app's private files dir) and the media-token exchange. The resulting
   media user token and display name are kept in the app's private
   `SharedPreferences` for the next phases.
-- **Phase 3:** catalogue/library (`am-applemusic` API calls and HLS
-  manifests) behind the bridge.
-- **Phase 4:** playback — FairPlay decryption and decoding from the
-  desktop crates, output through Android `AudioTrack` instead of the
-  desktop-only WASAPI/ALSA/CoreAudio and `rust-glass` UI.
+- **Phase 3 (done):** catalogue search behind the bridge
+  (`am-applemusic` client with the persisted session). Sign-in now
+  also writes the desktop-format `session.json`, which catalogue and
+  FairPlay key requests read.
+- **Phase 4 (done, MVP):** playback. `AppleTrackSource` (HLS manifest,
+  FairPlay decryption, Symphonia decode) streams PCM from a Rust
+  thread into the activity's `AudioTrack`. Quality is the desktop's
+  "Normal" AAC tier for now; pause/resume/stop work, seek, queue,
+  equalizer/effects and lock-screen controls come later. The track's
+  sample format is reported in the status line if a stream ever uses
+  one the Android output cannot take yet.
 
 What will *not* carry over: bit-perfect exclusive output (an Android
 audio concept that does not exist the same way) and the desktop window

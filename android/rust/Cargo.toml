@@ -12,7 +12,10 @@ name = "am_android"
 crate-type = ["cdylib"]
 
 [dependencies]
+am-applemusic.workspace = true
+am-audio.workspace = true
 am-auth.workspace = true
+am-core.workspace = true
 jni = "0.21"
 reqwest.workspace = true
 tokio.workspace = true
