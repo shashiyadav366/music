@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private static native String nativeSearch(String query, String dataDir);
     private static native void nativeSetPlayer(Object player);
     private static native void nativePlay(String songId, String dataDir);
+    private static native void nativePlayPreview(String songId, String dataDir);
     private static native void nativeSetPaused(boolean paused);
     private static native void nativeStop();
 
@@ -260,16 +261,18 @@ public class MainActivity extends Activity {
         passwordField.setVisibility(loginVis);
         signInButton.setVisibility(loginVis);
         signOutButton.setVisibility(playerVis);
-        searchField.setVisibility(playerVis);
-        searchButton.setVisibility(playerVis);
-        resultsList.setVisibility(playerVis);
-        pauseButton.setVisibility(playerVis);
-        stopButton.setVisibility(playerVis);
+        // Search and previews work with no sign-in at all; the login
+        // block above is optional and only unlocks full songs.
+        searchField.setVisibility(View.VISIBLE);
+        searchButton.setVisibility(View.VISIBLE);
+        resultsList.setVisibility(View.VISIBLE);
+        pauseButton.setVisibility(View.VISIBLE);
+        stopButton.setVisibility(View.VISIBLE);
         codeField.setVisibility(View.GONE);
         verifyButton.setVisibility(View.GONE);
         statusView.setText(signedIn
                 ? "Signed in as " + name + ". Search a song and tap it to play."
-                : "Sign in with your Apple ID to use the ported desktop core.");
+                : "Search and tap a song to hear a preview — no sign-in needed. Sign in (optional) for full songs.");
     }
 
     private void signOut() {
@@ -408,8 +411,15 @@ public class MainActivity extends Activity {
         pauseButton.setText("Pause");
         nowPlayingView.setVisibility(View.VISIBLE);
         nowPlayingView.setText("Loading: " + currentTitle);
-        statusView.setText("Opening stream through the Rust core…");
-        nativePlay(resultIds.get(position), getFilesDir().getAbsolutePath());
+        boolean signedIn = !prefs.getString("media_user_token", "").isEmpty();
+        String dataDir = getFilesDir().getAbsolutePath();
+        if (signedIn) {
+            statusView.setText("Opening full stream through the Rust core…");
+            nativePlay(resultIds.get(position), dataDir);
+        } else {
+            statusView.setText("Loading preview (sign in for the full song)…");
+            nativePlayPreview(resultIds.get(position), dataDir);
+        }
     }
 
     private void stopPlayback() {

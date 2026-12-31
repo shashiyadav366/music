@@ -18,4 +18,5 @@ am-auth.workspace = true
 am-core.workspace = true
 jni = "0.21"
 reqwest.workspace = true
+serde_json.workspace = true
 tokio.workspace = true

@@ -244,11 +244,26 @@ fn clean_field(text: &str) -> String {
         .collect()
 }
 
-async fn run_search(query: String, data_dir: String) -> String {
-    let Some(session) = load_session(&data_dir) else {
-        return "ERR:No saved session. Sign in first.".to_string();
+/// Client with only the public developer token (scraped from the web
+/// bundle): enough for catalogue search and song previews, no sign-in.
+async fn build_client_anon(storefront: &str) -> Result<am_applemusic::AppleClient, String> {
+    let config = am_applemusic::ClientConfig {
+        storefront: am_core::Storefront(storefront.to_string()),
+        ..Default::default()
     };
-    let client = match build_client(&session).await {
+    let client = am_applemusic::AppleClient::new(config).map_err(|e| e.to_string())?;
+    client.sign_in().await.map_err(|e| e.to_string())?;
+    Ok(client)
+}
+
+async fn run_search(query: String, data_dir: String) -> String {
+    // Search needs only the public developer token, so it works with no
+    // sign-in; a saved session is used when there is one.
+    let client = match load_session(&data_dir) {
+        Some(session) => build_client(&session).await,
+        None => build_client_anon("us").await,
+    };
+    let client = match client {
         Ok(c) => c,
         Err(e) => return format!("ERR:Catalogue: {e}"),
     };
@@ -368,20 +383,30 @@ fn playback_thread(gen: u64, song_id: String, data_dir: String) {
         .map_err(|e| format!("Open failed: {e}"))
     });
 
-    let mut source = match opened {
+    let source = match opened {
         Ok(s) => s,
         Err(e) => {
-            if let (Some(vm), Some(player)) = (VM.get(), PLAYER.get()) {
-                let _ = (player,);
-                if let Ok(mut env) = vm.attach_current_thread() {
-                    if current(gen) {
-                        player_status(&mut env, &e);
-                    }
-                }
-            }
+            report_status(gen, &e);
             return;
         }
     };
+    pump_pcm(Box::new(source), gen);
+}
+
+fn report_status(gen: u64, message: &str) {
+    if let Some(vm) = VM.get() {
+        if let Ok(mut env) = vm.attach_current_thread() {
+            if current(gen) {
+                player_status(&mut env, message);
+            }
+        }
+    }
+}
+
+/// Shared decode-and-play loop for full streams and previews alike:
+/// configures the AudioTrack from the source quality, then pumps PCM.
+fn pump_pcm(mut source: Box<dyn am_audio::TrackSource>, gen: u64) {
+    use am_audio::TrackSource;
 
     let quality = source.quality();
     // Encoding codes shared with the Java side: 0 = PCM float, 1 = PCM 16-bit.
@@ -476,6 +501,56 @@ fn playback_thread(gen: u64, song_id: String, data_dir: String) {
     }
 }
 
+/// No-sign-in playback: fetch the song's public preview clip (developer
+/// token only, no FairPlay), decode it from a temp file and pump it
+/// through the same AudioTrack loop as a full stream.
+fn preview_thread(gen: u64, song_id: String, data_dir: String) {
+    use am_audio::TrackSource;
+
+    let dir = PathBuf::from(&data_dir);
+    let opened: Result<Box<dyn TrackSource>, String> = runtime().block_on(async move {
+        let client = match load_session(&data_dir) {
+            Some(session) => build_client(&session).await?,
+            None => build_client_anon("us").await?,
+        };
+        let storefront = client.config().storefront.0.clone();
+        let body: serde_json::Value = client
+            .request(
+                reqwest::Method::GET,
+                &format!("/v1/catalog/{storefront}/songs/{song_id}"),
+                &[("l", "en-US".to_string())],
+                false,
+                None,
+            )
+            .await
+            .map_err(|e| format!("Song lookup failed: {e}"))?;
+        let url = body
+            .pointer("/data/0/attributes/previews/0/url")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| "No preview available for this song".to_string())?
+            .to_string();
+        let bytes = reqwest::Client::new()
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| format!("Preview download failed: {e}"))?
+            .bytes()
+            .await
+            .map_err(|e| format!("Preview download failed: {e}"))?;
+        let path = dir.join("preview.m4a");
+        tokio::fs::write(&path, &bytes)
+            .await
+            .map_err(|e| format!("Preview cache failed: {e}"))?;
+        let src = am_audio::source::FileTrackSource::open(&path)
+            .map_err(|e| format!("Preview decode failed: {e}"))?;
+        Ok(Box::new(src) as Box<dyn TrackSource>)
+    });
+    match opened {
+        Ok(source) => pump_pcm(source, gen),
+        Err(e) => report_status(gen, &e),
+    }
+}
+
 // --- JNI exports -------------------------------------------------------------
 
 #[no_mangle]
@@ -557,6 +632,20 @@ pub extern "system" fn Java_com_music_app_MainActivity_nativePlay(
     let gen = PLAY_GEN.fetch_add(1, Ordering::Relaxed) + 1;
     PAUSED.store(false, Ordering::Relaxed);
     std::thread::spawn(move || playback_thread(gen, song_id, data_dir));
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_music_app_MainActivity_nativePlayPreview(
+    mut env: JNIEnv,
+    _class: JClass,
+    song_id: JString,
+    data_dir: JString,
+) {
+    let song_id = from_jstring(&mut env, &song_id);
+    let data_dir = from_jstring(&mut env, &data_dir);
+    let gen = PLAY_GEN.fetch_add(1, Ordering::Relaxed) + 1;
+    PAUSED.store(false, Ordering::Relaxed);
+    std::thread::spawn(move || preview_thread(gen, song_id, data_dir));
 }
 
 #[no_mangle]
