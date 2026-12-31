@@ -213,7 +213,8 @@ public class MainActivity extends Activity {
                 .build();
         int minBuffer = AudioTrack.getMinBufferSize(sampleRate, channelMask, enc);
         AudioTrack track = new AudioTrack(attrs, format, Math.max(minBuffer * 2, 4096),
-                AudioTrack.MODE_STREAM, AudioTrack.AUDIO_SESSION_ID_GENERATE);
+                // 0 == AUDIO_SESSION_ID_GENERATE (hidden SDK constant): new session id.
+                AudioTrack.MODE_STREAM, 0);
         audioTrack = track;
         track.play();
         runOnUiThread(() -> nowPlayingView.setText(
