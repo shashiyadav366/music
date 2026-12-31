@@ -9,8 +9,12 @@ them:
   Apple ID sign-in — into `libam_android.so`, built for
   `aarch64-linux-android` with `cargo-ndk` in CI and packaged into the
   APK's `jniLibs`. The app calls it through JNI and shows the result.
-- **Phase 2:** sign-in behind the bridge (`am-auth` SRP + 2FA) with
-  Android screens; session stored in the app's private storage.
+- **Phase 2 (done):** sign-in behind the bridge. The Android screens
+  collect the Apple ID password and the 2FA code; `am-auth` does the
+  SRP/CEK flow, ADI device provisioning (device state lives in the
+  app's private files dir) and the media-token exchange. The resulting
+  media user token and display name are kept in the app's private
+  `SharedPreferences` for the next phases.
 - **Phase 3:** catalogue/library (`am-applemusic` API calls and HLS
   manifests) behind the bridge.
 - **Phase 4:** playback — FairPlay decryption and decoding from the

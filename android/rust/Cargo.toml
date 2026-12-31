@@ -14,3 +14,5 @@ crate-type = ["cdylib"]
 [dependencies]
 am-auth.workspace = true
 jni = "0.21"
+reqwest.workspace = true
+tokio.workspace = true
