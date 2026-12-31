@@ -1,23 +1,30 @@
-name: Android APK
+name: Build & Release Debug APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
-# Basic build only: read the code, build a debug APK, upload it.
-# No secrets, no keystore, no signing keys anywhere in this file.
-# Debug APKs are signed automatically with a throwaway debug key
-# that the Android build tools generate on the runner.
+# Every build deletes and recreates the single moving pre-release tag, so two
+# overlapping runs would race each other and can leave a half-created release.
+concurrency:
+  group: apk-release
+  cancel-in-progress: false
+
+# contents: write so the workflow can publish the GitHub Release below.
+# That uses the runner's built-in GITHUB_TOKEN only -- no keystore, no
+# signing keys, and no user-configured secrets anywhere in this file.
+# Debug APKs are signed automatically with a throwaway debug key.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -33,15 +40,49 @@ jobs:
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
-      - name: Build debug APK
+      - name: Grant execute permission
+        run: chmod +x gradlew
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: music-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK assets
+        id: assets
+        run: |
+          echo "Generated APKs:"
+          find android -type f -name "*.apk"
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts | head -n1)
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "APK version: $VERSION"
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/music-debug.apk
+          ls -la dist
+
+      - name: Cleanup previous automatic release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release delete pre-release --yes --cleanup-tag || true
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.assets.outputs.version }}
+        run: |
+          gh release create pre-release \
+            --target "$GITHUB_SHA" \
+            --title "Music v$VERSION" \
+            --notes "Automatic debug build of the latest code. App version: $VERSION" \
+            "dist/music-debug.apk"
+
+      - name: Verify the release is published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          draft=$(gh api "repos/${{ github.repository }}/releases/tags/pre-release" --jq .draft)
+          if [ "$draft" != "false" ]; then
+            echo "::error::pre-release is a draft; the release is not properly published"
+            exit 1
+          fi
+          echo "pre-release is published and discoverable by tag"
