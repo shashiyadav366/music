@@ -203,6 +203,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "am-android"
+version = "0.2.5"
+dependencies = [
+ "am-applemusic",
+ "am-audio",
+ "am-auth",
+ "am-core",
+ "jni 0.21.1",
+ "reqwest",
+ "tokio",
+]
+
+[[package]]
 name = "am-app"
 version = "0.2.5"
 dependencies = [
