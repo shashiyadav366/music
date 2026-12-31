@@ -26,10 +26,12 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      # sdkmanager is not on PATH in the runner image, so install the SDK
+      # (and accept licenses) with this action instead of calling it directly.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
       - name: Build debug APK
         working-directory: android
