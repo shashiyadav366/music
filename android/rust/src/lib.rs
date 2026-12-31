@@ -304,7 +304,7 @@ fn player_write(env: &mut JNIEnv, bytes: &[u8]) -> bool {
         Ok(a) => a,
         Err(_) => return false,
     };
-    if arr.set_region(env, 0, bytes).is_err() {
+    if env.set_byte_array_region(&arr, 0, bytes).is_err() {
         return false;
     }
     match env.call_method(
